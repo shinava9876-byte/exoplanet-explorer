@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXO-ATLAS 3D — Deep Space Exoplanet Explorer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="space-canvas"></canvas>
+
+    <!-- Fallback alert if WebGL or Three.js CDN fails -->
+    <div id="webgl-banner" class="webgl-banner hidden"></div>
+
+    <!-- Top Mission Command Bar -->
+    <header class="hud-top glass">
+      <div class="mission-brand">
+        <div class="radar-dot"></div>
+        <div>
+          <div class="mission-title">EXO-ATLAS <span class="ver">3D</span></div>
+          <div class="mission-sub">INTERSTELLAR TELEMETRY &amp; SHADER OBSERVATORY</div>
+        </div>
+      </div>
+
+      <div class="active-target-pill">
+        <span class="label">LOCKED TARGET</span>
+        <span id="top-planet-name" class="value">TRAPPIST-1e</span>
+        <span class="sep">•</span>
+        <span id="top-star-name" class="muted-val">TRAPPIST-1 (40.7 ly)</span>
+      </div>
+
+      <div class="view-controls">
+        <div class="segmented">
+          <button id="btn-view-orbit" class="seg-btn active" title="Close-up 3D Planet Orbit">Planet Orbit</button>
+          <button id="btn-view-system" class="seg-btn" title="Orbital Star System View">Star System</button>
+        </div>
+        <button id="btn-autorotate" class="hud-btn active" title="Toggle Auto-Spin">Auto-Spin</button>
+        <button id="btn-cinema" class="hud-btn" title="Hide HUD (H)">Cinema</button>
+        <button id="btn-snapshot" class="hud-btn primary" title="Save 3D Capture (S)">Capture</button>
+      </div>
+    </header>
+
+    <!-- Left Catalog & Filter Rail -->
+    <aside id="left-rail" class="left-rail glass">
+      <div class="rail-header">
+        <span class="section-tag">DEEP SPACE CATALOG</span>
+        <span id="catalog-count" class="count-pill">8 WORLDS</span>
+      </div>
+
+      <input
+        id="search-input"
+        type="search"
+        class="search-box"
+        placeholder="Search planet, star, or trait..."
+        autocomplete="off"
+      />
+
+      <div id="filter-pills" class="filter-pills">
+        <button class="filter-pill active" data-filter="all">All</button>
+        <button class="filter-pill" data-filter="habitable">Habitable</button>
+        <button class="filter-pill" data-filter="lava">Lava</button>
+        <button class="filter-pill" data-filter="gas">Giants &amp; Rings</button>
+        <button class="filter-pill" data-filter="hycean">Hycean</button>
+      </div>
+
+      <div id="planet-list" class="planet-list"></div>
+    </aside>
+
+    <!-- Right Science, Light Curve & Planet Forge Inspector -->
+    <aside id="right-panel" class="right-panel glass">
+      <div class="panel-hero">
+        <div>
+          <span id="hero-badge" class="hero-badge">Habitable Zone Jewel</span>
+          <h1 id="hero-name">TRAPPIST-1e</h1>
+          <p id="hero-meta" class="hero-meta">M8V Ultra-Cool Red Dwarf • Discovered 2017 (Transit)</p>
+        </div>
+        <div class="esi-gauge" title="Earth Similarity Index (0.00 - 1.00)">
+          <svg viewBox="0 0 64 64">
+            <circle class="gauge-bg" cx="32" cy="32" r="26"></circle>
+            <circle id="esi-ring" class="gauge-fg" cx="32" cy="32" r="26"></circle>
+          </svg>
+          <div class="esi-text">
+            <span id="esi-value">0.85</span>
+            <small>ESI</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="inspector-tabs">
+        <button class="tab-btn active" data-tab="overview">Overview</button>
+        <button class="tab-btn" data-tab="science">Transit &amp; Travel</button>
+        <button class="tab-btn" data-tab="forge">Planet Forge</button>
+      </div>
+
+      <!-- Tab 1: Overview -->
+      <div id="tab-overview" class="tab-pane active">
+        <p id="planet-summary" class="summary-text"></p>
+
+        <div class="metrics-grid" id="metrics-grid"></div>
+
+        <div class="sub-block">
+          <div class="section-tag">SPECTROSCOPIC ATMOSPHERE</div>
+          <div id="atmo-bar" class="atmo-bar"></div>
+          <div id="atmo-legend" class="atmo-legend"></div>
+        </div>
+
+        <div class="sub-block">
+          <div class="section-tag">OBSERVATORY HIGHLIGHTS</div>
+          <ul id="highlights-list" class="highlights-list"></ul>
+        </div>
+      </div>
+
+      <!-- Tab 2: Transit Light Curve & Interstellar Travel -->
+      <div id="tab-science" class="tab-pane">
+        <div class="sub-block">
+          <div class="row-between">
+            <span class="section-tag">PHOTOMETRIC TRANSIT CURVE</span>
+            <span id="transit-depth" class="mono-accent">ΔFlux: 0.00%</span>
+          </div>
+          <p class="muted-small">
+            Simulated stellar brightness dip as the exoplanet crosses its host star disk (with quadratic limb darkening).
+          </p>
+          <canvas id="transit-canvas" width="320" height="145"></canvas>
+        </div>
+
+        <div class="sub-block">
+          <div class="section-tag">HOST STAR PROFILE</div>
+          <div id="star-profile" class="star-card"></div>
+        </div>
+
+        <div class="sub-block">
+          <div class="section-tag">INTERSTELLAR TRANSIT TIME</div>
+          <div id="travel-list" class="travel-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Interactive Planet Forge -->
+      <div id="tab-forge" class="tab-pane">
+        <p class="muted-small">
+          Sculpt a custom exoplanet in real time. Python computes orbital &amp; thermal physics while the 3D WebGL shader mutates live.
+        </p>
+
+        <div class="forge-sliders">
+          <div class="forge-row">
+            <div class="row-between">
+              <span>Planet Mass (M⊕)</span>
+              <span id="forge-mass-val" class="mono-accent">1.2</span>
+            </div>
+            <input id="forge-mass" type="range" min="0.2" max="500" step="0.2" value="1.2" />
+          </div>
+          <div class="forge-row">
+            <div class="row-between">
+              <span>Planet Radius (R⊕)</span>
+              <span id="forge-radius-val" class="mono-accent">1.1</span>
+            </div>
+            <input id="forge-radius" type="range" min="0.4" max="18" step="0.1" value="1.1" />
+          </div>
+          <div class="forge-row">
+            <div class="row-between">
+              <span>Orbital Distance (AU)</span>
+              <span id="forge-orbit-val" class="mono-accent">0.85</span>
+            </div>
+            <input id="forge-orbit" type="range" min="0.02" max="4.5" step="0.02" value="0.85" />
+          </div>
+          <div class="forge-row">
+            <div class="row-between">
+              <span>Host Star Temp (K)</span>
+              <span id="forge-star-val" class="mono-accent">5200</span>
+            </div>
+            <input id="forge-star" type="range" min="2500" max="10500" step="50" value="5200" />
+          </div>
+        </div>
+
+        <div id="forge-results" class="forge-results"></div>
+        <button id="btn-reset-forge" class="hud-btn full-btn">Apply Forge World to 3D Viewport</button>
+      </div>
+    </aside>
+
+    <!-- Bottom Navigation Hint -->
+    <footer id="bottom-bar" class="bottom-bar glass">
+      <span>Drag to orbit 360° • Scroll to zoom • Switch to <b>Star System</b> to watch orbital mechanics</span>
+      <span class="mono-muted">H: Cinema Mode • S: Capture PNG</span>
+    </footer>
+
+    <!-- Cinema Mode Exit Pill -->
+    <button id="btn-exit-cinema" class="exit-cinema glass hidden">Exit Cinema Mode (H)</button>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
